@@ -1,0 +1,19 @@
+[Unit]
+Description=promize.ai daily chain-head anchor (digest + timestamp only)
+Documentation=file:/opt/promize/README.md
+After=promize-ledger.service
+
+[Service]
+Type=oneshot
+User=promize
+Group=promize
+WorkingDirectory=/opt/promize
+Environment=PYTHONPATH=/opt/promize
+# The push hook is off unless [anchor] push_command is set in the config.
+ExecStart=/usr/bin/python3 -m ledger.ops_cli anchor --config /etc/promize/ledger.toml
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/promize

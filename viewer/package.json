@@ -1,0 +1,36 @@
+{
+  "name": "@promize/ledger-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The shared Promize ledger viewer: pages, viewer chrome, view models and brand tokens. Builds the local static bundle that the ledger engine serves under /app.",
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "postcss": "8.5.35"
+  },
+  "scripts": {
+    "build:local": "next build && node scripts/install-local-viewer.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.1.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "next": "15.5.31",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "8.5.35",
+    "tailwindcss": "^3.4.17",
+    "tailwindcss-animate": "^1.0.7",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,88 @@
+# promize.ai Commitment Ledger — install template (systemd service).
+#
+# This is the file `ops/install.sh` installs as /etc/promize/ledger.toml on a
+# first install. Every path is absolute and matches what the installer creates:
+# the unit runs with WorkingDirectory=/opt/promize as user "promize", so a
+# relative path here would resolve under /opt/promize and point at nothing.
+#
+# Do not use this file to run from a checkout; use config/ledger.example.toml
+# (annotated, relative paths) for that. The installer also drops that example
+# next to the live file as /etc/promize/ledger.toml.example for reference.
+#
+# After the first install, edit the live copy at /etc/promize/ledger.toml:
+#   1. [admin] principals: replace the placeholder with the operator's real
+#      `prn_...` id (find it with `ledger.admin_cli list-principals`, or
+#      `whoami` on that principal's key). Until you do, the admin (rename)
+#      door denies every caller.
+#   2. [shared_scope] write_entities: make it match the fleet (only these
+#      entities' writers may write the shared scope; the boundary compares the
+#      entity display name).
+# The installer never clobbers an existing /etc/promize/ledger.toml.
+
+[store]
+db_path = "/var/lib/promize/ledger.db"
+# One process owns the write connection; a second writer process is refused.
+single_writer = true
+# WAL + fsync ("FULL") is required by the design: durability over throughput.
+journal_mode = "WAL"
+synchronous = "FULL"
+busy_timeout_ms = 5000
+foreign_keys = true
+
+[read]
+max_events_per_read = 500
+max_items_per_read = 200
+
+[server]
+# Localhost MCP surface. Loopback only; v1 has no public endpoint.
+host = "127.0.0.1"
+port = 8787
+name = "promize-ai-ledger"
+
+[approval]
+# 0600 HMAC key the ledger verifies approval tokens with; outside the database.
+# The installer creates it here with `ledger.approval_cli keygen`.
+key_file = "/etc/promize/approval.key"
+
+[read_receipt]
+# M7: a writer's successful write needs a successful read (list_open,
+# list_items or get) by the same principal in the same entity inside the
+# window. On by default; set enabled = false to switch the gate off.
+enabled = true
+window_seconds = 900
+# M8 read before acting: also require a recent successful read of the shared
+# scope (entity "all") before any write, in its own entity or in "all".
+require_shared = true
+
+[shared_scope]
+# M8: the neutral cross-entity entity for the fleet rules, and the only
+# entities whose writers may write it. Writers of other entities read it and
+# never write it. Deployment-owned: check write_entities against your fleet.
+name = "all"
+write_entities = ["acme"]
+
+[admin]
+# M9: principal IDS allowed to rename an entity through the door. v1 has one
+# admin verb (rename) and grants it only here; the gate compares the caller's
+# principal id and denies by default. A legacy principal *name* entry is
+# tolerated only when it resolves to exactly one principal; zero or several
+# matches fail the gate closed. The per-entity entities.policy.admins list is
+# honoured by the gate but has no grant command.
+#
+# PLACEHOLDER: replace with the operator's real `prn_...` id in the live copy.
+# Left as-is, every rename through the door is refused (fail closed).
+principals = ["prn_REPLACE_WITH_THE_OPERATOR_PRINCIPAL_ID"]
+
+[backup]
+# Nightly SQLite online backups land here (never a live file copy).
+dir = "/var/backups/promize"
+
+[anchor]
+# Daily head digest + UTC timestamp. No key, no push by default.
+dir = "/var/lib/promize/anchors"
+# An off-box destination is an open decision for the operator. Leave empty to
+# keep the anchor local; set a command to run the manual push hook instead.
+# push_command = "cat >> /srv/anchors-replica/promize.jsonl"
+
+[paths]
+migrations_dir = "/opt/promize/migrations"

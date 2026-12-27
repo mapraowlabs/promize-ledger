@@ -1,0 +1,35 @@
+[Unit]
+Description=promize.ai Commitment Ledger (localhost MCP, single writer)
+Documentation=file:/opt/promize/README.md
+After=network.target
+
+[Service]
+Type=simple
+User=promize
+Group=promize
+WorkingDirectory=/opt/promize
+Environment=PYTHONPATH=/opt/promize
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m ledger --config /etc/promize/ledger.toml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# Loopback only: allow localhost, deny everything else at the unit level.
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+# Least privilege. The only writable path is the ledger state dir.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/promize
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

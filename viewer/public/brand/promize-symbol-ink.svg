@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
+  <title id="t">Promize symbol, one colour</title>
+  <!-- One-colour cut: the same geometry in a single ink. One stroked path plus the tip cap, so the wide long arm is kept and the tip stays smooth. -->
+  <path fill="none" stroke="#111111" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" d="M73 124 L129 180 M65 116 L121 172 M57 108 L113 164 M129.0000 180.0000 L195.2649 96.6956 M121.0000 172.0000 L186.4676 89.6978 M113.0000 164.0000 L177.6704 82.7000"/>
+  <path fill="#111111" d="M153.2266 89.6978 A33.2410 33.2410 0 1 0 219.7086 89.6978 A33.2410 33.2410 0 1 0 153.2266 89.6978 Z"/>
+</svg>

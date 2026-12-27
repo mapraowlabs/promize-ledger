@@ -1,0 +1,370 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Brand tokens from brand-kit/brand-guide.html and site-mockup/DESIGN.md.
+ * The semantic shadcn/ui roles and the raw brand tokens are now CSS variables,
+ * so one stylesheet can carry two themes. The light values live in :root and
+ * are the approved world the marketing routes and the brand kit use. The dark
+ * world is a remap scoped to `.viewer-shell` under prefers-color-scheme, so the
+ * viewer follows the browser with no script and no flash, and the marketing
+ * routes stay on the light world. See the dark tokens recorded in DESIGN.md.
+ */
+@layer base {
+  :root {
+    /* semantic shadcn/ui roles (light world), stored as HSL triplets so
+       Tailwind's `/opacity` modifiers keep working on them. */
+    --background: 0 0% 100%;
+    --foreground: 220 27% 6%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 27% 6%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 27% 6%;
+    --primary: 215 19% 35%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 20% 96%;
+    --secondary-foreground: 220 27% 6%;
+    --muted: 220 20% 96%;
+    --muted-foreground: 218 9% 40%;
+    --accent: 220 20% 96%;
+    --accent-foreground: 220 27% 6%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 20% 92%;
+    --input: 220 20% 92%;
+    --ring: 215 19% 35%;
+    --radius: 0.625rem; /* 10px */
+
+    /* layout grid: one rail width, one content cap, one gutter */
+    --rail-w: 16rem; /* 256px, fixed on wide screens */
+    --content-max: 82.5rem; /* 1320px */
+    --gutter: clamp(1rem, 2.5vw, 2rem);
+
+    /* raw brand tokens (site-mockup/DESIGN.md), light world */
+    --bg: #ffffff;
+    --bg-soft: #f7f8fa;
+    --bg-tint: #f1f2f7;
+    --ink: #0b0d12;
+    --ink-soft: #272c37;
+    --ink-muted: #5b616e;
+    --ink-faint: #6a7080;
+    --line: #e7e9ef;
+    --line-strong: #d8dbe4;
+    --brand: #475569;
+    --brand-deep: #334155;
+    --brand-soft: #eef1f5;
+    --slate-mid: #64748b;
+    --slate-light: #94a3b8;
+    --ok: #0b7a4a;
+    --ok-soft: #e5f5ec;
+    --warn: #a5650b;
+    --warn-light-rgb: 240 180 90;
+    --dark: #0b0e16;
+    --dark-soft: #151928;
+
+    /* surfaces the craft pass themes: selection, focus, the local notice bar */
+    --focus: #475569;
+    --selection-bg: #475569;
+    --selection-fg: #ffffff;
+    --notice-bg: #fef7ec;
+    --notice-border: #f0d9ae;
+    --notice-ink: #7a4a05;
+
+    /* The sanctioned type ladder (DESIGN.md). */
+    --t--1: clamp(0.83rem, 0.8rem + 0.14vw, 0.9rem);
+    --t-0: clamp(1rem, 0.97rem + 0.18vw, 1.07rem);
+    --t-1: clamp(1.1rem, 1.04rem + 0.34vw, 1.3rem);
+    --t-2: clamp(1.4rem, 1.28rem + 0.7vw, 1.9rem);
+    --t-3: clamp(1.8rem, 1.5rem + 1.5vw, 2.7rem);
+    --t-4: clamp(2.35rem, 1.6rem + 3.3vw, 3.9rem);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    font-weight: 450;
+    line-height: 1.6;
+  }
+  ::selection {
+    background: var(--selection-bg);
+    color: var(--selection-fg);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* The guide's only sanctioned ALL CAPS: 12 px eyebrow labels, 0.1em. */
+  .eyebrow {
+    @apply font-sans text-xs font-[650] uppercase tracking-[0.1em] text-ink-muted;
+  }
+}
+
+@layer components {
+  /* Shared marketing width: max 1160px, fluid gutters. */
+  .wrap {
+    width: 100%;
+    max-width: 1160px;
+    margin-inline: auto;
+    padding-inline: clamp(1.1rem, 4vw, 2.25rem);
+  }
+
+  /* The local-viewer notice bar; themed so it is not a white slab on dark. */
+  .notice {
+    border-bottom: 1px solid var(--notice-border);
+    background: var(--notice-bg);
+    color: var(--notice-ink);
+  }
+
+  /* The viewer's one alignment grid: a capped, centred content column and a
+     fixed rail that share the same gutter token, so nothing floats at an
+     arbitrary offset and a 2560px screen never turns a card into a wall. */
+  .viewer-content {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+  .rail-pad {
+    padding-inline: var(--gutter);
+  }
+
+  /* Data tables: sticky header, one row rhythm, numerals right-aligned.
+     Wide tables scroll inside this wrapper, never the page. */
+  .table-wrap {
+    overflow: auto;
+    max-height: min(68vh, 44rem);
+  }
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 0.75rem 1.25rem;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .data-table tbody td {
+    height: 3.25rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .data-table tbody tr {
+    transition: background-color 0.15s ease;
+  }
+  .data-table tbody tr:hover {
+    background: var(--bg-soft);
+  }
+  .data-table .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* The light / dark / system switch in the viewer chrome. The active
+     segment reuses the nav's brand-soft fill so the vocabulary is one. */
+  .theme-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .theme-switch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 7px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--ink-muted);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .theme-switch-btn:hover {
+    color: var(--ink);
+  }
+  .theme-switch-btn.is-active {
+    background: var(--brand-soft);
+    color: var(--ink);
+  }
+}
+
+/* ── Viewer theme: explicit light/dark, resolved before paint. ──────────────
+ * The inline theme script sets `data-theme` on <html> from the saved
+ * preference (system by default), so the viewer never flashes the wrong
+ * theme, even on a deep link. Scoped to `.viewer-shell`, so the marketing
+ * routes keep the light world. Values are derived from the DESIGN.md dark
+ * plates (#0B0E16 / #151928). */
+.viewer-shell {
+  color-scheme: light;
+}
+
+html[data-theme="dark"]:has(.viewer-shell) {
+  background-color: #0b0e16;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .viewer-shell {
+  color-scheme: dark;
+
+  /* semantic shadcn/ui roles (dark world), HSL triplets */
+  --background: 224 33% 6%;
+  --foreground: 223 47% 97%;
+  --card: 227 31% 12%;
+  --card-foreground: 223 47% 97%;
+  --popover: 227 31% 12%;
+  --popover-foreground: 223 47% 97%;
+  --primary: 217 19% 44%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 224 30% 15%;
+  --secondary-foreground: 223 47% 97%;
+  --muted: 224 30% 15%;
+  --muted-foreground: 219 15% 71%;
+  --accent: 224 30% 15%;
+  --accent-foreground: 223 47% 97%;
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 0 46% 7%;
+  --border: 226 23% 18%;
+  --input: 226 23% 18%;
+  --ring: 215 20% 65%;
+
+  /* raw brand tokens (dark world) */
+  --bg: #0b0e16;
+  --bg-soft: #0f1220;
+  --bg-tint: #171b2b;
+  --ink: #f4f6fb;
+  --ink-soft: #cbd1dd;
+  --ink-muted: #a9b1c0;
+  --ink-faint: #8b93a3;
+  --line: #232838;
+  --line-strong: #333b4e;
+  --brand: #94a3b8;
+  --brand-deep: #475569;
+  --brand-soft: #1c2233;
+  --slate-mid: #94a3b8;
+  --slate-light: #b6c0ce;
+  --ok: #3ecf87;
+  --ok-soft: #12301f;
+  --warn: #e0a458;
+  --warn-light-rgb: 240 180 90;
+
+  --focus: #94a3b8;
+  --selection-bg: #3a465e;
+  --selection-fg: #f4f6fb;
+  --notice-bg: #241c0e;
+  --notice-border: #3d3218;
+  --notice-ink: #f0b45a;
+}
+
+/* Browser surfaces carry the theme too: scrollbars belong to the palette. */
+html[data-theme="dark"] .viewer-shell ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html[data-theme="dark"] .viewer-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-theme="dark"] .viewer-shell ::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+/* Data reads as data: align the numerals of counts, dates and ids. */
+.viewer-shell table,
+.viewer-shell .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── One authored motion: the app rows rise in, the guardrail toast pops. ── */
+.app-wrap .lrow {
+  opacity: 0;
+  transform: translateY(7px);
+  animation: promize-fin 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.app-wrap .lrow:nth-child(1) {
+  animation-delay: 0.1s;
+}
+.app-wrap .lrow:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.app-wrap .lrow:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.app-wrap .lrow:nth-child(4) {
+  animation-delay: 0.4s;
+}
+.app-wrap .toast {
+  animation: promize-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.62s backwards;
+}
+@keyframes promize-fin {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes promize-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Scroll reveal is one gesture; the client Reveal adds `.in`. */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .app-wrap .lrow,
+  .app-wrap .toast {
+    opacity: 1;
+    transform: none;
+    animation: none !important;
+  }
+  .m-btn:hover {
+    transform: none;
+  }
+}

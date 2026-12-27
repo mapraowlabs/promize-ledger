@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the promize.ai daily anchor
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+Unit=promize-ledger-anchor.service
+
+[Install]
+WantedBy=timers.target

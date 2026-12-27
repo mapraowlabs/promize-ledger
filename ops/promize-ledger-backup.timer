@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the promize.ai nightly backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+Unit=promize-ledger-backup.service
+
+[Install]
+WantedBy=timers.target

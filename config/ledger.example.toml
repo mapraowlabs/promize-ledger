@@ -1,0 +1,67 @@
+# promize.ai / Commitment Ledger — example configuration.
+#
+# Copy to config/ledger.toml and adjust. Relative paths resolve against the
+# process working directory. LEDGER_DB overrides store.db_path.
+
+[store]
+db_path = "var/ledger.db"
+# One process owns the write connection; a second writer process is refused.
+single_writer = true
+# WAL + fsync ("FULL") is required by the design: durability over throughput.
+journal_mode = "WAL"
+synchronous = "FULL"
+busy_timeout_ms = 5000
+foreign_keys = true
+
+[read]
+# Every read is capped; history pages by cursor.
+max_events_per_read = 500
+max_items_per_read = 200
+
+[server]
+# M3 localhost MCP surface. Loopback only; v1 has no public endpoint.
+host = "127.0.0.1"
+port = 8787
+name = "promize-ai-ledger"
+
+[approval]
+# M4: the HMAC key file the ledger verifies approval tokens with. 0600, kept
+# outside the database. Generate with: python -m ledger.approval_cli keygen
+key_file = "config/approval.key"
+
+[read_receipt]
+# M7: a writer's successful write needs a successful read (list_open,
+# list_items or get) by the same principal in the same entity inside the
+# window. On by default.
+enabled = true
+window_seconds = 900
+# M8: also require a recent successful read of the shared scope (entity "all").
+require_shared = true
+
+[shared_scope]
+# M8: neutral cross-entity entity for fleet rules and who may write it.
+name = "all"
+write_entities = ["acme"]
+
+[admin]
+# M9: principal IDS allowed to rename an entity through the door (v1: the only
+# admin verb is rename). The gate compares the caller's principal id; deny by
+# default. A legacy principal *name* entry is tolerated only when it resolves
+# to exactly one principal, and zero or several matches fail the gate closed.
+# The per-entity entities.policy.admins list is honoured but ungranted yet.
+# Replace the placeholder with the operator's real `prn_...` id (find it with
+# `ledger.admin_cli list-principals`, or `whoami` on that principal's key).
+principals = ["prn_REPLACE_WITH_THE_OPERATOR_PRINCIPAL_ID"]
+
+[anchor]
+# Daily tamper-evidence stub (digest + timestamp only, no key). M5.
+dir = "var/anchors"
+# Off-box push is an open decision; leave empty to keep the anchor local.
+# push_command = "cat >> /srv/anchors-replica/promize.jsonl"
+
+[backup]
+# Nightly SQLite online backups land here (never a live file copy). M5.
+dir = "var/backups"
+
+[paths]
+migrations_dir = "migrations"

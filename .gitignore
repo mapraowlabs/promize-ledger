@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.venv/
+var/
+*.db
+*.db-wal
+*.db-shm
+config/ledger.toml
+
+# built local-viewer bundle; ships inside the release, never committed
+ledger/ui_dist/
+
+# the viewer package's build output and dependencies; never committed
+viewer/node_modules/
+viewer/.next/
+viewer/out/
+viewer/next-env.d.ts
+viewer/tsconfig.tsbuildinfo
+
+# the banned-terms list for scripts/check_clean.py (format in
+# .banned-terms.example); holds real operator names and ids and must live
+# OUTSIDE this repo (a plain tree copy or zip would carry it). This line is only
+# a safety net so an accidental in-repo copy can never be committed.
+.banned-terms

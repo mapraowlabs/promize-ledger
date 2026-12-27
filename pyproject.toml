@@ -1,0 +1,9 @@
+[project]
+name = "promize-ai"
+version = "0.1.0"
+description = "Commitment Ledger v1: a local, append-only commitment register"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools]
+packages = ["ledger"]

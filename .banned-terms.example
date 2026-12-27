@@ -1,0 +1,30 @@
+# Banned-terms list for scripts/check_clean.py (FORMAT ONLY, no real terms).
+#
+# The real list must never live inside this repository: it is gitignored, but a
+# plain tree copy or zip of the repo would still carry the operator's names.
+# Keep it OUTSIDE the repo, e.g. in the export directory just above it:
+#
+#     <export>/.banned-terms          (repo sits at <export>/promize-ledger)
+#
+# and point the guard at it with an explicit path:
+#
+#     BANNED_TERMS_FILE=../.banned-terms ./run_tests.sh
+#
+# ./run_tests.sh already auto-detects ../.banned-terms and exports it for you;
+# when the file is absent it prints a note and runs the key-material checks only.
+#
+# Two env sources are supported and may be combined:
+#   BANNED_TERMS        comma-separated terms
+#   BANNED_TERMS_FILE   path to a file in this format (wins over the legacy
+#                       in-repo .banned-terms, which is still read if present
+#                       and is the only location check_clean.py warns about)
+#
+# Format: one term per line, or comma-separated on a line. A `#` starts a
+# comment, blank lines are ignored. Matching is case-insensitive and
+# substring-based. A missing name list never fails the run, and the real terms
+# are never hardcoded in the script.
+#
+# Example placeholders (not real terms):
+example-company
+example-person
+prn_EXAMPLE_PRINCIPAL_ID
