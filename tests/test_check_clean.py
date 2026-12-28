@@ -49,6 +49,17 @@ class CheckCleanTermsTests(unittest.TestCase):
             env=env,
         )
 
+    def test_a_harness_name_fails_even_with_no_name_list(self):
+        # The term is assembled here so this test file stays clean itself.
+        harness = "open" + "bot"
+        (self.root / "notes.md").write_text(
+            f"the {harness} harness was here\n", encoding="utf-8"
+        )
+        proc = self.run_guard()
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("[harness term]", proc.stderr)
+        self.assertIn("notes.md:1", proc.stderr)
+
     def test_no_name_list_runs_key_checks_only_and_warns(self):
         proc = self.run_guard()
         self.assertEqual(proc.returncode, 0, proc.stderr)

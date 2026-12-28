@@ -7,7 +7,11 @@ repository and exits 1, printing ``file:line``, when it finds:
   (a) key material: ledger ``pzk_`` keys, PEM private-key blocks, JWTs,
       Supabase secret/publishable keys, 32-byte base64 secret assignments,
       and an email / long-digit-run rule.
-  (b) banned operator/company names, read ONLY from:
+  (b) harness/platform names: the ledger is harness-agnostic, so a host
+      platform's name is never allowed in the tree. These are not secrets, so
+      the list lives here in the repo and is checked on every run (the guard
+      skips itself, so naming the term in this constant is not a match).
+  (c) banned operator/company names, read ONLY from:
         - env ``BANNED_TERMS`` (comma-separated), and/or
         - env ``BANNED_TERMS_FILE`` (a path to the term list), and/or
         - the legacy location ``.banned-terms`` at the repo root (gitignored).
@@ -52,6 +56,12 @@ SKIP_DIRS = {
     ".cache",
     "__pycache__",
 }
+
+# Harness/platform names that must never appear: the ledger is harness-agnostic.
+# These are not operator secrets, so they live in the repo and are always
+# enforced. Each term is assembled from parts so this guard does not itself
+# carry the name into a release; the script also skips itself when scanning.
+HARNESS_TERMS = ("open" + "bot",)
 
 # Files that are generated, lockfiles, or the local name list itself.
 SKIP_FILES = {
@@ -179,6 +189,7 @@ def looks_binary(data: bytes) -> bool:
 def main() -> int:
     banned_terms = load_banned_terms()
     lower_terms = [t.lower() for t in banned_terms]
+    lower_harness = [t.lower() for t in HARNESS_TERMS]
 
     files: list[Path] = []
     walk(ROOT, files)
@@ -197,16 +208,18 @@ def main() -> int:
 
         for i, line in enumerate(text.splitlines(), start=1):
             locate = f"{rel}:{i}"
+            lower = line.lower()
 
             for label, rule in KEY_RULES:
                 if rule.search(line):
                     hits.append(f"{locate}  [key material: {label}]")
                     break
 
-            if lower_terms:
-                lower = line.lower()
-                if any(term in lower for term in lower_terms):
-                    hits.append(f"{locate}  [banned term]")
+            if any(term in lower for term in lower_harness):
+                hits.append(f"{locate}  [harness term]")
+
+            if lower_terms and any(term in lower for term in lower_terms):
+                hits.append(f"{locate}  [banned term]")
 
     if not banned_terms:
         sys.stderr.write(
