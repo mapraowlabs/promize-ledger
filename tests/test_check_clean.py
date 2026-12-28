@@ -49,6 +49,29 @@ class CheckCleanTermsTests(unittest.TestCase):
             env=env,
         )
 
+    def test_a_harness_name_in_commit_metadata_fails(self):
+        # Metadata is invisible to the file walk, so it is checked separately.
+        harness = "open" + "bot"
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.name", harness],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.email",
+             f"{harness}@localhost"],
+            check=True,
+        )
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        subprocess.run(
+            ["git", "-c", "commit.gpgsign=false", "-C", str(self.root),
+             "commit", "-q", "-m", "init"],
+            check=True,
+        )
+        proc = self.run_guard()
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn("commit identity", proc.stderr)
+
     def test_a_harness_name_fails_even_with_no_name_list(self):
         # The term is assembled here so this test file stays clean itself.
         harness = "open" + "bot"

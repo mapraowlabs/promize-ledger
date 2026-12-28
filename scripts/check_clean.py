@@ -15,6 +15,10 @@ repository and exits 1, printing ``file:line``, when it finds:
         - env ``BANNED_TERMS`` (comma-separated), and/or
         - env ``BANNED_TERMS_FILE`` (a path to the term list), and/or
         - the legacy location ``.banned-terms`` at the repo root (gitignored).
+  (d) a harness or banned name in commit author/committer metadata, when the
+      tree is a git checkout (a release payload has no ``.git``, so it is
+      skipped there). The tree walk skips ``.git``, so this is checked
+      separately.
 
 The real term list is deliberately kept OUTSIDE the repository: a plain tree
 copy or zip of the repo would otherwise carry the operator's names. The
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -167,6 +172,36 @@ def load_banned_terms() -> list[str]:
     return sorted(terms)
 
 
+def git_identity_hits(lower_harness: list[str], lower_terms: list[str]) -> list[str]:
+    """Harness/banned names in commit author and committer metadata.
+
+    Skipped when the tree is not a git checkout (for example a release
+    payload), and tolerant of git being absent.
+    """
+    if not (ROOT / ".git").exists():
+        return []
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "log", "--all",
+             "--format=%an%x1f%ae%x1f%cn%x1f%ce"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if proc.returncode != 0:
+        return []
+    hits: list[str] = []
+    for line in proc.stdout.splitlines():
+        low = line.lower()
+        if any(term in low for term in lower_harness):
+            hits.append("git metadata  [harness term in commit identity]")
+        elif any(term in low for term in lower_terms):
+            hits.append("git metadata  [banned term in commit identity]")
+    return hits
+
+
 def walk(directory: Path, files: list[Path]) -> None:
     for entry in sorted(os.scandir(directory), key=lambda e: e.name):
         if entry.is_dir(follow_symlinks=False):
@@ -220,6 +255,8 @@ def main() -> int:
 
             if lower_terms and any(term in lower for term in lower_terms):
                 hits.append(f"{locate}  [banned term]")
+
+    hits.extend(git_identity_hits(lower_harness, lower_terms))
 
     if not banned_terms:
         sys.stderr.write(
