@@ -4,8 +4,9 @@
 #   ops/package_release.sh [VERSION] [--skip-viewer]
 #
 # VERSION is the release version without the tag prefix (e.g. 0.1.0). It
-# defaults to $PROMIZE_VERSION, then a `viewer-v*` git tag, then
-# ledger/__init__.py. The script builds the viewer bundle from viewer/ with
+# defaults to $PROMIZE_VERSION, then a ledger release tag `v*` (a `viewer-v*`
+# source pin is excluded), then ledger/__init__.py. The script builds the viewer
+# bundle from viewer/ with
 # `npm ci && npm run build:local` (unless --skip-viewer / SKIP_VIEWER=1),
 # assembles dist/promize-ledger-<ver>/, writes the tarball and its .sha256 and
 # prints the paths and sizes.
@@ -41,8 +42,8 @@ if [[ -z "$VERSION" ]]; then
   VERSION="${PROMIZE_VERSION:-}"
 fi
 if [[ -z "$VERSION" ]]; then
-  tag="$(git -C "$REPO" describe --tags --abbrev=0 --match 'viewer-v*' 2>/dev/null || true)"
-  [[ -n "$tag" ]] && VERSION="${tag#viewer-v}"
+  tag="$(git -C "$REPO" describe --tags --abbrev=0 --match 'v*' --exclude 'viewer-v*' 2>/dev/null || true)"
+  [[ -n "$tag" ]] && VERSION="${tag#v}"
 fi
 if [[ -z "$VERSION" ]]; then
   VERSION="$(python3 - "$REPO/ledger/__init__.py" <<'PY'
@@ -54,7 +55,9 @@ PY
 )"
 fi
 [[ -n "$VERSION" ]] || { echo "ERROR: could not determine a version; pass one" >&2; exit 1; }
+# accept a version given with a leading v or viewer-v
 VERSION="${VERSION#viewer-v}"
+VERSION="${VERSION#v}"
 
 command -v python3 >/dev/null || { echo "ERROR: python3 is required" >&2; exit 1; }
 command -v tar >/dev/null || { echo "ERROR: tar is required" >&2; exit 1; }

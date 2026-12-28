@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # the release-packaging tests build the viewer bundle to prove the
+      # payload carries it, so the test job needs Node too
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Clean guard and engine tests
         run: ./run_tests.sh
 

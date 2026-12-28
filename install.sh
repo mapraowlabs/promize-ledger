@@ -14,8 +14,8 @@
 #
 # Overrides (mirrors, air-gapped hosts, pinned versions):
 #   PROMIZE_REPO      owner/name (default mapraowlabs/promize-ledger)
-#   PROMIZE_TAG       full release tag, e.g. viewer-v0.1.0
-#   PROMIZE_VERSION   version without the tag prefix, e.g. 0.1.0
+#   PROMIZE_TAG       full release tag, e.g. v0.1.0 (viewer-v0.1.0 also accepted)
+#   PROMIZE_VERSION   version, with or without a leading v or viewer-v, e.g. 0.1.0
 #   PROMIZE_BASE_URL  release asset base URL (default GitHub for the tag)
 set -euo pipefail
 
@@ -43,12 +43,17 @@ if command -v sha256sum >/dev/null; then SHA_TOOL="sha256sum"
 elif command -v shasum >/dev/null; then SHA_TOOL="shasum -a 256"
 else fail "sha256sum (or shasum) is required"; fi
 
+# A ledger release tag is vX.Y.Z; a viewer source pin is viewer-vX.Y.Z. Wherever
+# a version is given, accept either prefix and reduce it to X.Y.Z.
+strip_version() { local v="${1:-}"; v="${v#viewer-v}"; v="${v#v}"; printf '%s' "$v"; }
+
 REPO="${PROMIZE_REPO:-mapraowlabs/promize-ledger}"
 TAG="${PROMIZE_TAG:-}"
 VERSION="${PROMIZE_VERSION:-}"
+[[ -n "$VERSION" ]] && VERSION="$(strip_version "$VERSION")"
 
 if [[ -n "$VERSION" && -z "$TAG" ]]; then
-  TAG="viewer-v${VERSION#viewer-v}"
+  TAG="v${VERSION}"
 fi
 if [[ -z "$TAG" ]]; then
   say "resolving the latest release of $REPO"
@@ -57,8 +62,7 @@ if [[ -z "$TAG" ]]; then
     | sed -e 's/.*"tag_name"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' || true)"
   [[ -n "$TAG" ]] || fail "could not resolve the latest release tag (set PROMIZE_TAG or PROMIZE_VERSION)"
 fi
-VERSION="${VERSION:-${TAG#viewer-v}}"
-VERSION="${VERSION#viewer-v}"
+VERSION="${VERSION:-$(strip_version "$TAG")}"
 BASE_URL="${PROMIZE_BASE_URL:-https://github.com/$REPO/releases/download/$TAG}"
 TARBALL_URL="$BASE_URL/promize-ledger-$VERSION.tar.gz"
 CHECKSUM_URL="$TARBALL_URL.sha256"

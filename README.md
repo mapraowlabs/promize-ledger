@@ -24,6 +24,12 @@ viewer URL `http://127.0.0.1:8787/app/` and the required `[admin] principals`
 edit. It is idempotent: run it again to update. The payload carries the engine
 and the prebuilt viewer, so an end user needs no Node.
 
+Release tag scheme: `vX.Y.Z` is a ledger release (the engine plus the bundled
+viewer) cut by `.github/workflows/release.yml`; `viewer-vX.Y.Z` is a viewer
+source pin for the separate `promize-cloud` repo and does not cut a ledger
+release. `install.sh` accepts a version with either prefix and defaults to
+`releases/latest`.
+
 Cautious users can download and read the installer first:
 
 ```sh
@@ -31,6 +37,9 @@ curl -fsSL -o install.sh https://github.com/mapraowlabs/promize-ledger/releases/
 less install.sh
 sudo bash install.sh
 ```
+
+To pin a version by hand, set `PROMIZE_VERSION` (either `v0.1.0` or `0.1.0`),
+or `PROMIZE_TAG=v0.1.0` for a full tag; both default to the latest release.
 
 Run the engine from a checkout instead (no release download):
 

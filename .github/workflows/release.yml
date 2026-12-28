@@ -1,12 +1,18 @@
 name: release
 
-# A viewer-v* tag cuts a release: build the versioned payload (engine plus the
-# prebuilt local viewer) and upload it, its checksum and the bootstrap
-# installer as release assets. Nothing is sent off-box by the payload itself.
+# A ledger release tag `vX.Y.Z` cuts a release: build the versioned payload
+# (engine plus the prebuilt local viewer) and upload it, its checksum and the
+# bootstrap installer as release assets. Nothing is sent off-box by the payload
+# itself.
+#
+# A `viewer-vX.Y.Z` tag is a viewer source pin for promize-cloud and must NOT
+# cut a ledger release. The `v*` glob also matches `viewer-v*` (it starts with
+# "v"), so it is excluded explicitly; only the ledger namespace releases.
 on:
   push:
     tags:
-      - "viewer-v*"
+      - "v*"
+      - "!viewer-v*"
 
 permissions:
   contents: write
@@ -27,14 +33,14 @@ jobs:
         run: ./run_tests.sh
 
       - name: Build the release payload
-        run: ./ops/package_release.sh "${GITHUB_REF_NAME#viewer-v}"
+        run: ./ops/package_release.sh "${GITHUB_REF_NAME#v}"
 
       - name: Publish the release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ver="${GITHUB_REF_NAME#viewer-v}"
+          ver="${GITHUB_REF_NAME#v}"
           assets=(
             "dist/promize-ledger-${ver}.tar.gz"
             "dist/promize-ledger-${ver}.tar.gz.sha256"

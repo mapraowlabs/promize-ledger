@@ -34,11 +34,14 @@ docs and `README.md`/`LICENSE`, then writes `dist/promize-ledger-<ver>.tar.gz`
 and its `.sha256`. The engine stays Python-only; the viewer is a static payload,
 so no Node is needed at install time.
 
-`.github/workflows/release.yml` runs on a `viewer-v*` tag: it runs the clean
-guard and the tests, builds the payload, and uploads the tarball, its checksum
-and `install.sh` as release assets with the workflow `GITHUB_TOKEN`. The version
-is the tag without the `viewer-v` prefix. `viewer/package-lock.json` is
-committed, so `npm ci` is reproducible.
+Release tag scheme: `vX.Y.Z` is a ledger release (engine plus bundled viewer)
+and `.github/workflows/release.yml` runs on those tags. `viewer-vX.Y.Z` is a
+viewer source pin for the separate `promize-cloud` repo and is excluded, so it
+does not cut a ledger release. The workflow runs the clean guard and the tests,
+builds the payload, and uploads the tarball, its checksum and `install.sh` as
+release assets with the workflow `GITHUB_TOKEN`. The version is the tag without
+the leading `v` (`v0.1.0` -> `0.1.0`). `viewer/package-lock.json` is committed,
+so `npm ci` is reproducible.
 
 ## What the installer does (host state)
 
