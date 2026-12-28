@@ -1,0 +1,50 @@
+name: release
+
+# A viewer-v* tag cuts a release: build the versioned payload (engine plus the
+# prebuilt local viewer) and upload it, its checksum and the bootstrap
+# installer as release assets. Nothing is sent off-box by the payload itself.
+on:
+  push:
+    tags:
+      - "viewer-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Clean guard and engine tests
+        run: ./run_tests.sh
+
+      - name: Build the release payload
+        run: ./ops/package_release.sh "${GITHUB_REF_NAME#viewer-v}"
+
+      - name: Publish the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#viewer-v}"
+          assets=(
+            "dist/promize-ledger-${ver}.tar.gz"
+            "dist/promize-ledger-${ver}.tar.gz.sha256"
+            "install.sh"
+          )
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "promize-ledger ${ver}" \
+              --generate-notes \
+              "${assets[@]}"
+          fi

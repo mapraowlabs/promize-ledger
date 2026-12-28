@@ -3,6 +3,43 @@
 One process, one SQLite file, loopback only. Nothing here sends, pays, posts or
 books anything; the anchor push hook is off unless a command is configured.
 
+## Releases and packaging
+
+The public install is one line, served from a GitHub release:
+
+```sh
+curl -fsSL https://github.com/mapraowlabs/promize-ledger/releases/latest/download/install.sh | sudo bash
+```
+
+`install.sh` at the repo root is the bootstrap published as the `install.sh`
+release asset. It confirms Linux + systemd, re-execs through `sudo` when it is
+not root, resolves the release tag, then downloads `promize-ledger-<ver>.tar.gz`
+and its `.sha256` from the SAME release. It verifies the checksum and refuses on
+a mismatch (fail closed), extracts to a temp dir and runs the payload's
+`ops/install.sh`, then prints the `/app` URL and the required
+`[admin] principals` edit. Re-running updates the install.
+
+Build the payload locally:
+
+```sh
+ops/package_release.sh 0.1.0          # builds the viewer, writes dist/
+ops/package_release.sh --skip-viewer  # engine-only payload (no Node)
+```
+
+`ops/package_release.sh` runs the viewer package's `build:local`
+(`cd viewer && npm ci && npm run build:local`), assembles
+`dist/promize-ledger-<ver>/` with `ledger/` (including the prebuilt
+`ledger/ui_dist/`), `ops/`, `config/`, `migrations/`, `tests/`, `scripts/`, the
+docs and `README.md`/`LICENSE`, then writes `dist/promize-ledger-<ver>.tar.gz`
+and its `.sha256`. The engine stays Python-only; the viewer is a static payload,
+so no Node is needed at install time.
+
+`.github/workflows/release.yml` runs on a `viewer-v*` tag: it runs the clean
+guard and the tests, builds the payload, and uploads the tarball, its checksum
+and `install.sh` as release assets with the workflow `GITHUB_TOKEN`. The version
+is the tag without the `viewer-v` prefix. `viewer/package-lock.json` is
+committed, so `npm ci` is reproducible.
+
 ## What the installer does (host state)
 
 `ops/install.sh` changes host state, so it needs root. It is idempotent: a

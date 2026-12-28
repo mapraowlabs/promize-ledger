@@ -9,34 +9,51 @@ third-party dependencies.
 
 ## Quickstart
 
-Install the engine as a service (systemd unit, user, config, key, timers):
+On a fresh Linux box with systemd, one line installs the engine and the
+prebuilt viewer, then tells you the one config edit it needs:
 
 ```sh
-sudo ./ops/install.sh
-# then edit /etc/promize/ledger.toml: set [admin] principals and [shared_scope]
-python3 -m ledger view            # prints http://127.0.0.1:8787/app/
+curl -fsSL https://github.com/mapraowlabs/promize-ledger/releases/latest/download/install.sh | sudo bash
 ```
 
-Run from a checkout instead:
+The bootstrap `install.sh` prints progress, downloads the versioned payload
+(`promize-ledger-<ver>.tar.gz`) and its `.sha256` from the same release,
+verifies the checksum and refuses to continue on a mismatch (fail closed),
+extracts to a temp dir and runs the payload's `ops/install.sh`. It ends with the
+viewer URL `http://127.0.0.1:8787/app/` and the required `[admin] principals`
+edit. It is idempotent: run it again to update. The payload carries the engine
+and the prebuilt viewer, so an end user needs no Node.
+
+Cautious users can download and read the installer first:
+
+```sh
+curl -fsSL -o install.sh https://github.com/mapraowlabs/promize-ledger/releases/latest/download/install.sh
+less install.sh
+sudo bash install.sh
+```
+
+Run the engine from a checkout instead (no release download):
 
 ```sh
 cp config/ledger.example.toml config/ledger.toml
 python3 -m ledger --config config/ledger.toml
 ```
 
-Build the viewer bundle (optional; the engine runs without it):
+Build the viewer bundle from source (the release already ships it; the engine
+runs without it):
 
 ```sh
 cd viewer && npm ci && npm run build:local   # installs into ../ledger/ui_dist
 ```
 
-See `ops/README.md` for operations and `docs/local-viewer-api.md` for the
-viewer's read-only API contract. Never commit secrets, live data or keys; the
-build guard fails on them.
+See `ops/README.md` for operations and release packaging, and
+`docs/local-viewer-api.md` for the viewer's read-only API contract. Never
+commit secrets, live data or keys; the build guard fails on them.
 
 ## Layout
 
 ```
+install.sh         release bootstrap installer (the published install.sh asset)
 ledger/            package (Python 3 + sqlite3, stdlib only)
   access.py        M2 keys, roles, entity scoping, call log
   approval.py      M4 approval-token format, issuer, verifier, key file
@@ -60,7 +77,7 @@ ledger/            package (Python 3 + sqlite3, stdlib only)
 migrations/        NNNN_*.sql, applied once and never edited
 config/            ledger.example.toml (dev example) and
                    ledger.service.toml (the installer's template)
-ops/               M5 systemd units, installer, ops guide
+ops/               M5 systemd units, installer, ops guide and package_release.sh
 tests/             stdlib unittest suite
 run_tests.sh       test runner
 ```

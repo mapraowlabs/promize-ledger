@@ -10,6 +10,9 @@ config/ledger.toml
 # built local-viewer bundle; ships inside the release, never committed
 ledger/ui_dist/
 
+# release payload output (ops/package_release.sh); never committed
+dist/
+
 # the viewer package's build output and dependencies; never committed
 viewer/node_modules/
 viewer/.next/
