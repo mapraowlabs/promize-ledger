@@ -56,7 +56,8 @@ _SCOPE = {
     "enum": [SHARED_SCOPE_DEFAULT],
     "description": (
         "Shared scope: the configured shared scope name (default 'all') reads "
-        "(or, for a writer of acme, writes) the cross-entity shared rules "
+        "(or, for a writer whose entity name is listed in "
+        "[shared_scope] write_entities, writes) the cross-entity shared rules "
         "instead of your own entity."
     ),
 }
@@ -86,7 +87,8 @@ TOOL_DEFS = [
     {
         "name": "transition",
         "description": (
-            "Change an item: owner_set, blocked, unblocked or dropped. A gated "
+            "Change an item: item.owner_set, item.blocked, item.unblocked or "
+            "item.dropped. A gated "
             "payment/signature/message action also goes here: *."
             "authorised needs approval_token, then *.executed/*.failed needs "
             "authorised_event_id and external_ref."

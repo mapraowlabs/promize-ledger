@@ -83,7 +83,7 @@ class ReportTestCase(StoreTestCase):
                 self.ctx(self.secret),
                 opened["item"],
                 "item.owner_set",
-                {"owner": "someone"},
+                {"owner": self.other},
                 "bogus-version",
                 routine_run="r3",
             )

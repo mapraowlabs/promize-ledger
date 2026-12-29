@@ -57,6 +57,12 @@ class SharedFixture(StoreTestCase):
 
     def setUp(self):
         super().setUp()
+        # This fixture exercises the shared-write boundary, so it lists its own
+        # entity name explicitly. The built-in default is empty (fail closed),
+        # so a test that wants a writer to be allowed must name it.
+        self.store.config = replace(
+            self.store.config, shared_scope_write_entities=("acme",)
+        )
         # the reserved shared entity: id and name are both `all`
         self.store.create_entity(SHARED, actor="admin", entity_id=SHARED)
         # the three businesses by name, as a fleet manifest has them: the
@@ -67,6 +73,10 @@ class SharedFixture(StoreTestCase):
         self.access = AccessLayer(self.store)
 
         self.access.grant_role(self.actor, self.acme, "writer", actor="admin")
+        # A shared item's owner must be a member of `all`; this fixture owns
+        # shared items as `self.actor` and reassigns to `self.reader`, so give
+        # both a live role there.
+        self.access.grant_role(self.actor, SHARED, "reader", actor="admin")
         self.acme_key, self.acme_secret = self.access.mint_key(
             self.actor, self.acme, "writer", actor="admin"
         )
@@ -84,6 +94,8 @@ class SharedFixture(StoreTestCase):
         )
         self.reader = self.access.create_principal("Reader", "agent", actor="admin")
         self.access.grant_role(self.reader, self.acme, "reader", actor="admin")
+        # a shared member too, as the reassignment target for shared items
+        self.access.grant_role(self.reader, SHARED, "reader", actor="admin")
         self.reader_key, self.reader_secret = self.access.mint_key(
             self.reader, self.acme, "reader", actor="admin"
         )
@@ -149,7 +161,10 @@ class ConfigTests(SharedFixture):
         )
         self.assertTrue(config.read_receipt_require_shared)
         self.assertEqual(config.shared_scope_name, "all")
-        self.assertEqual(tuple(config.shared_scope_write_entities), ("acme",))
+        # fail closed: config is the only source, and the built-in default is
+        # empty, so no entity may write the shared scope until an operator
+        # lists names in `[shared_scope] write_entities`.
+        self.assertEqual(tuple(config.shared_scope_write_entities), ())
 
     def test_a_config_can_change_the_shared_scope(self):
         path = self.base / "cfg.toml"
@@ -168,7 +183,8 @@ class ConfigTests(SharedFixture):
         text = (MIGRATIONS.parent / "config" / name).read_text(encoding="utf-8")
         self.assertIn("[shared_scope]", text, name)
         self.assertIn('name = "all"', text, name)
-        self.assertIn('write_entities = ["acme"]', text, name)
+        # the agnostic default: an empty list, never a live entity name.
+        self.assertIn("write_entities = []", text, name)
         self.assertIn("require_shared = true", text, name)
 
     def test_no_migration_was_added_for_the_shared_scope(self):
@@ -553,7 +569,7 @@ class SharedWriteTests(SharedFixture):
             self.ctx(self.acme_secret),
             opened["item"],
             "item.owner_set",
-            {"owner": "someone"},
+            {"owner": self.reader},
             item["version_token"],
             scope=SHARED,
         )

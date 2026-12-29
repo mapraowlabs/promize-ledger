@@ -117,7 +117,14 @@ python -m ledger --config config/ledger.toml
 Loopback only. The key goes in `Authorization: Bearer <secret>`. `open,
 transition, close, list_open, get` and `batch_verify` also accept
 `scope=all`: the neutral shared entity for fleet rules (M8), readable by every
-fleet principal and writable only by writers of `acme`.
+fleet principal and writable only by writers of the entities listed in
+`[shared_scope] write_entities` (empty by default, so none until the operator
+lists them).
+
+On `open` and on `transition item.owner_set`, `owner` must resolve to a live
+principal that holds a writer or reader role in the item's entity; an unknown,
+ambiguous or foreign owner is refused with a typed `OwnerNotMember` error, and
+any writer of the entity may reassign to another member.
 
 ## The local read-only viewer
 

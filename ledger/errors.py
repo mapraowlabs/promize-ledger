@@ -64,6 +64,18 @@ class AccessDenied(LedgerError):
     """The key's role is not allowed to do this (e.g. reader writes)."""
 
 
+class OwnerNotMember(InvalidEvent):
+    """An item owner must be a known principal that is a member of the entity.
+
+    Owner policy: only known members own work. ``owner`` must resolve to a
+    live principal (by id, or by a unique display name) that holds a live
+    writer or reader role in the item's entity; an unknown, ambiguous, disabled
+    or foreign owner is refused. Any writer of the entity may reassign to
+    another member. It is an ``InvalidEvent`` so the door refuses it as a typed
+    error with a stable reason, never an internal error.
+    """
+
+
 class AmbiguousAdminRef(AccessDenied):
     """An admin config entry does not resolve to exactly one live principal.
 

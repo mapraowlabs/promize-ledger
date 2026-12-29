@@ -41,7 +41,10 @@ require_shared = true
 [shared_scope]
 # M8: neutral cross-entity entity for fleet rules and who may write it.
 name = "all"
-write_entities = ["acme"]
+# Display names of the entities whose writers may write the shared scope.
+# Empty is the agnostic default and fails closed: no entity may write it until
+# the operator lists their own fleet's entity names here.
+write_entities = []
 
 [admin]
 # M9: principal IDS allowed to rename an entity through the door (v1: the only

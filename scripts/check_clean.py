@@ -11,30 +11,32 @@ repository and exits 1, printing ``file:line``, when it finds:
       platform's name is never allowed in the tree. These are not secrets, so
       the list lives here in the repo and is checked on every run (the guard
       skips itself, so naming the term in this constant is not a match).
-  (c) banned operator/company names, read ONLY from:
-        - env ``BANNED_TERMS`` (comma-separated), and/or
-        - env ``BANNED_TERMS_FILE`` (a path to the term list), and/or
-        - the legacy location ``.banned-terms`` at the repo root (gitignored).
-  (d) a harness or banned name in commit author/committer metadata, when the
-      tree is a git checkout (a release payload has no ``.git``, so it is
-      skipped there). The tree walk skips ``.git``, so this is checked
-      separately.
+  (c) committed private names: a hashed denylist (``scripts/private_names.sha256``)
+      that ships in the repo, so the gate runs on every push and in CI. It holds
+      only sha256 digests, never plaintext. Missing or empty => the guard
+      REFUSES (fail closed); a name gate that silently turns off is not a gate.
+  (d) banned operator/company names from the external plaintext list, as belt and
+      braces: env ``BANNED_TERMS`` (comma-separated), and/or env
+      ``BANNED_TERMS_FILE`` (a path), and/or the legacy repo-root
+      ``.banned-terms`` (gitignored).
+  (e) a harness or private/banned name in commit author/committer metadata, when
+      the tree is a git checkout (a release payload has no ``.git``, so it is
+      skipped there). The tree walk skips ``.git``, so this is checked separately.
 
-The real term list is deliberately kept OUTSIDE the repository: a plain tree
-copy or zip of the repo would otherwise carry the operator's names. The
-recommended home is the export directory above the repo (e.g.
-``../.banned-terms``) or any private path passed in ``BANNED_TERMS_FILE``.
-``run_tests.sh`` auto-detects ``../.banned-terms`` and exports it that way.
+The committed hashed denylist is the gate CI can enforce. The external plaintext
+list is the legacy belt-and-braces: it must live OUTSIDE the repository (a plain
+tree copy or zip would otherwise carry the operator's names), for example in the
+export directory above the repo (``../.banned-terms``), which ``run_tests.sh``
+auto-detects. A missing external list no longer disables the name gate: the
+committed hashed scan always runs.
 
-If no name source exists, only the key-material checks run and a warning is
-printed; a missing name list never fails the run.
-
-The banned terms are deliberately not hardcoded here, so this file stays safe
-to publish alongside the code.
+The private terms are deliberately not written here, so this file stays safe to
+publish alongside the code.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -78,7 +80,28 @@ SKIP_FILES = {
     ".eslintcache",
     ".banned-terms",
     ".banned-terms.example",
+    # the committed hashed denylist: it holds only digests, and files that name a
+    # private term as a literal in a test carry their own temp denylist instead.
+    "private_names.sha256",
 }
+
+# The committed hashed private-name denylist. It is in the repo on purpose, so
+# the gate runs on every push and in GitHub CI even when no external list is
+# present. Missing, empty or malformed => fail closed.
+HASHED_NAME_LIST = ROOT / "scripts" / "private_names.sha256"
+
+# Matching is exact-token, not substring, so ordinary English that merely
+# contains a private term (an unrelated word that merely embeds the letters
+# of a term) does not fail. Each line is split into ``[A-Za-z0-9_][A-Za-z0-9_./-]*`` tokens; each
+# token and its ``. _ / -`` parts are normalised (trim surrounding separators,
+# lowercase) and hashed, then compared with the denylist. This catches a name
+# used as an identifier, a quoted literal or a config value.
+#
+# LICENSE and CODE_OF_CONDUCT.md are exempt from the token scan: they carry
+# ordinary English, not the operator's names, and the gate must not fail on
+# that. They are still key-scanned.
+NAME_SCAN_SKIP_FILES = {"LICENSE", "CODE_OF_CONDUCT.md"}
+_NAME_TOKEN_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 
 
 def is_skipped_file(name: str) -> bool:
@@ -120,6 +143,53 @@ KEY_RULES = [
         re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b\d{13,}\b"),
     ),
 ]
+
+
+def _normalise_name(text: str) -> str:
+    return text.strip().strip("./_-").lower()  # keep in step with the generator
+
+
+def name_hashes(text: str) -> set[str]:
+    """sha256 of every normalised token candidate in ``text``.
+
+    Used both to build the committed denylist and to scan a line, so the two
+    always agree on what a "term" is.
+    """
+    out: set[str] = set()
+    for match in _NAME_TOKEN_RE.finditer(text):
+        token = match.group(0)
+        for part in (token, *re.split(r"[._/-]+", token)):
+            part = _normalise_name(part)
+            if part:
+                out.add(hashlib.sha256(part.encode("utf-8")).hexdigest())
+    return out
+
+
+def load_hashed_names() -> tuple[set[str] | None, str | None]:
+    """The committed denylist hashes, or an error string (fail closed)."""
+    if not HASHED_NAME_LIST.is_file():
+        return None, (
+            f"the committed private-name list {HASHED_NAME_LIST.name} is "
+            "missing, so the name gate cannot run"
+        )
+    entries: set[str] = set()
+    for lineno, raw in enumerate(
+        HASHED_NAME_LIST.read_text(encoding="utf-8", errors="replace").splitlines(),
+        start=1,
+    ):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not re.fullmatch(r"[0-9a-f]{64}", line):
+            return None, (
+                f"{HASHED_NAME_LIST.name}:{lineno} is not a sha256 hex digest"
+            )
+        entries.add(line)
+    if not entries:
+        return None, (
+            f"the committed private-name list {HASHED_NAME_LIST.name} is empty"
+        )
+    return entries, None
 
 
 def terms_file() -> Path | None:
@@ -172,8 +242,12 @@ def load_banned_terms() -> list[str]:
     return sorted(terms)
 
 
-def git_identity_hits(lower_harness: list[str], lower_terms: list[str]) -> list[str]:
-    """Harness/banned names in commit author and committer metadata.
+def git_identity_hits(
+    lower_harness: list[str],
+    lower_terms: list[str],
+    name_hash_set: set[str],
+) -> list[str]:
+    """Harness/banned/private names in commit author and committer metadata.
 
     Skipped when the tree is not a git checkout (for example a release
     payload), and tolerant of git being absent.
@@ -199,6 +273,8 @@ def git_identity_hits(lower_harness: list[str], lower_terms: list[str]) -> list[
             hits.append("git metadata  [harness term in commit identity]")
         elif any(term in low for term in lower_terms):
             hits.append("git metadata  [banned term in commit identity]")
+        elif name_hash_set & name_hashes(line):
+            hits.append("git metadata  [private name in commit identity]")
     return hits
 
 
@@ -222,6 +298,13 @@ def looks_binary(data: bytes) -> bool:
 
 
 def main() -> int:
+    # The committed hashed denylist is the always-on gate. Fail closed before
+    # any other work when it is missing, empty or malformed.
+    name_hash_set, hashed_err = load_hashed_names()
+    if hashed_err is not None:
+        sys.stderr.write(f"check-clean: {hashed_err}; refusing (fail closed).\n")
+        return 1
+
     banned_terms = load_banned_terms()
     lower_terms = [t.lower() for t in banned_terms]
     lower_harness = [t.lower() for t in HARNESS_TERMS]
@@ -240,6 +323,7 @@ def main() -> int:
             continue
         text = data.decode("utf-8", errors="replace")
         rel = full.relative_to(ROOT).as_posix()
+        scan_names = Path(rel).name not in NAME_SCAN_SKIP_FILES
 
         for i, line in enumerate(text.splitlines(), start=1):
             locate = f"{rel}:{i}"
@@ -256,13 +340,16 @@ def main() -> int:
             if lower_terms and any(term in lower for term in lower_terms):
                 hits.append(f"{locate}  [banned term]")
 
-    hits.extend(git_identity_hits(lower_harness, lower_terms))
+            if scan_names and (name_hash_set & name_hashes(line)):
+                hits.append(f"{locate}  [private name]")
+
+    hits.extend(git_identity_hits(lower_harness, lower_terms, name_hash_set))
 
     if not banned_terms:
         sys.stderr.write(
-            "check-clean: no name list (BANNED_TERMS, BANNED_TERMS_FILE, or "
-            "../.banned-terms); name checks are OFF, running key-material "
-            "checks only.\n"
+            "check-clean: note: no external plaintext list (BANNED_TERMS, "
+            "BANNED_TERMS_FILE, or ../.banned-terms); the committed hashed "
+            "name gate still runs.\n"
         )
 
     if hits:
@@ -271,9 +358,10 @@ def main() -> int:
             sys.stderr.write(f"  {hit}\n")
         return 1
 
-    name_state = "on" if banned_terms else "off"
+    external_state = "on" if banned_terms else "off"
     sys.stdout.write(
-        f"check-clean: ok ({len(files)} files scanned; name checks {name_state}).\n"
+        f"check-clean: ok ({len(files)} files scanned; private-name gate on "
+        f"({len(name_hash_set)} hashes); external list {external_state}).\n"
     )
     return 0
 

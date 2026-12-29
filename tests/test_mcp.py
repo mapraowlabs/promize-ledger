@@ -129,6 +129,18 @@ class ProtocolTests(McpTestCase):
         for tool in payload["result"]["tools"]:
             self.assertIn("inputSchema", tool)
 
+    def test_transition_help_names_the_real_types(self):
+        # The help used to list bare owner_set/blocked/... while the accepted
+        # types are the item.* names; the description must name the real ones.
+        desc = next(t for t in TOOL_DEFS if t["name"] == "transition")["description"]
+        for kind in (
+            "item.owner_set",
+            "item.blocked",
+            "item.unblocked",
+            "item.dropped",
+        ):
+            self.assertIn(kind, desc)
+
     def test_unknown_method_is_a_jsonrpc_error(self):
         status, payload = self.rpc("does/not/exist", {}, secret=self.writer_secret)
         self.assertEqual(status, 200)
@@ -182,7 +194,7 @@ class AuthDoorTests(McpTestCase):
         self.assertEqual(row[0], "refused")
 
     def test_reader_write_is_refused_and_logged(self):
-        result = self.call("open", {"label": "L", "owner": "o"}, secret=self.reader_secret)
+        result = self.call("open", {"label": "L", "owner": self.actor}, secret=self.reader_secret)
         self.assertTrue(result["isError"])
         self.assertIn("AccessDenied", result["content"][0]["text"])
         self.assertEqual(self.store.count_events(), 0)
@@ -197,7 +209,7 @@ class ToolTests(McpTestCase):
     def test_open_list_get_round_trip(self):
         ev = self.ok(
             "open",
-            {"label": "Invoice", "title": "Contractor invoice", "owner": "o"},
+            {"label": "Invoice", "title": "Contractor invoice", "owner": self.actor},
             secret=self.writer_secret,
         )
         self.assertTrue(ev["item"].startswith("itm_"))
@@ -213,8 +225,8 @@ class ToolTests(McpTestCase):
         self.assertEqual(len(got["events"]), 1)
 
     def test_transition_close_and_batch_verify(self):
-        a = self.ok("open", {"label": "A", "owner": "o"}, secret=self.writer_secret)
-        b = self.ok("open", {"label": "B", "owner": "o"}, secret=self.writer_secret)
+        a = self.ok("open", {"label": "A", "owner": self.actor}, secret=self.writer_secret)
+        b = self.ok("open", {"label": "B", "owner": self.actor}, secret=self.writer_secret)
 
         blocked = self.ok(
             "transition",
@@ -254,7 +266,7 @@ class ToolTests(McpTestCase):
     def test_entity_and_actor_arguments_are_inert(self):
         ev = self.ok(
             "open",
-            {"label": "L", "owner": "o", "entity": "ent_evil", "actor": "evil"},
+            {"label": "L", "owner": self.actor, "entity": "ent_evil", "actor": "evil"},
             secret=self.writer_secret,
         )
         # the writer can see it in its own entity
@@ -270,14 +282,14 @@ class ToolTests(McpTestCase):
         self.assertEqual(events[0]["actor"], self.actor)
 
     def test_wrong_entity_read_returns_nothing(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         self.assertIsNone(self.ok("get", {"item": ev["item"]}, secret=self.b_secret)["item"])
         self.assertEqual(self.ok("list_open", {}, secret=self.b_secret)["items"], [])
 
     def test_coordinator_list_is_nonsensitive(self):
         self.ok(
             "open",
-            {"label": "A-label", "title": "SECRET-A", "owner": "o"},
+            {"label": "A-label", "title": "SECRET-A", "owner": self.actor},
             secret=self.writer_secret,
         )
         page = self.ok("list_open", {}, secret=self.coord_secret)
@@ -288,13 +300,13 @@ class ToolTests(McpTestCase):
         self.assertNotIn("SECRET", json.dumps(page))
 
     def test_verify_chain_is_scoped(self):
-        self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         report = self.ok("verify_chain", {}, secret=self.writer_secret)
         self.assertTrue(report["ok"])
         self.assertEqual(report["checked"], 1)
 
     def test_bad_cursor_is_a_tool_error(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         result = self.call(
             "get", {"item": ev["item"], "cursor": "!!not-base64!!"}, secret=self.writer_secret
         )
@@ -306,7 +318,7 @@ class PagingTests(McpTestCase):
     def test_list_open_pages_by_cursor(self):
         for index in range(3):
             self.ok(
-                "open", {"label": f"L{index}", "owner": "o"}, secret=self.writer_secret
+                "open", {"label": f"L{index}", "owner": self.actor}, secret=self.writer_secret
             )
         first = self.ok("list_open", {"limit": 2}, secret=self.writer_secret)
         self.assertEqual(len(first["items"]), 2)
@@ -321,7 +333,7 @@ class PagingTests(McpTestCase):
         self.assertIsNone(second["next_cursor"])
 
     def test_get_pages_history_by_cursor(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         self.ok(
             "transition",
             {
@@ -365,7 +377,7 @@ class CallLogDoorTests(McpTestCase):
         self.assertEqual(row[6], "ok")
 
     def test_refused_stale_write_logged_and_nothing_written(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         before = self.store.count_events()
         result = self.call(
             "close",
@@ -403,7 +415,7 @@ class ApprovalDoorTests(McpTestCase):
         )["token"]
 
     def test_gated_action_through_the_door(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         auth = self.ok(
             "transition",
             {
@@ -431,7 +443,7 @@ class ApprovalDoorTests(McpTestCase):
         self.assertEqual(outcome["type"], "payment.executed")
 
     def test_replayed_token_through_the_door_is_refused(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         token = self._token(ev["item"], {})
         self.ok(
             "transition",
@@ -474,7 +486,7 @@ class M3HardeningTests(McpTestCase):
         self.assertIn("item", row[1])
 
         # a bad cursor decoded inside the access layer
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         result = self.call(
             "get", {"item": ev["item"], "cursor": "not-a-cursor"}, secret=self.writer_secret
         )
@@ -499,7 +511,7 @@ class M3HardeningTests(McpTestCase):
     def test_F9_cursor_is_bound_to_its_query(self):
         for index in range(3):
             self.ok(
-                "open", {"label": f"L{index}", "owner": "o"}, secret=self.writer_secret
+                "open", {"label": f"L{index}", "owner": self.actor}, secret=self.writer_secret
             )
         first = self.ok("list_open", {"limit": 2}, secret=self.writer_secret)
         cursor = first["next_cursor"]
@@ -522,7 +534,7 @@ class M3HardeningTests(McpTestCase):
         self.assertEqual(row[0], "refused")
 
     def test_non_object_data_is_a_typed_error_without_traceback(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         with self.assertNoLogs(level="ERROR"):
             result = self.call(
                 "transition",
@@ -550,7 +562,7 @@ class M4HardeningTests(McpTestCase):
         return self.store.create_principal("Door Approver", "agent", actor="admin")
 
     def test_F11_float_in_data_is_a_typed_tool_error(self):
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         with self.assertNoLogs(level="ERROR"):
             result = self.call(
                 "transition",
@@ -575,7 +587,7 @@ class M4HardeningTests(McpTestCase):
 
     def test_F11_float_in_action_is_a_typed_tool_error(self):
         approver = self._activate_approval()
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         issued = approval.issue_token(
             self.KEY,
             entity=self.entity,
@@ -606,7 +618,7 @@ class M4HardeningTests(McpTestCase):
 
     def test_F11b_authorised_on_a_closed_item_is_refused(self):
         approver = self._activate_approval()
-        ev = self.ok("open", {"label": "L", "owner": "o"}, secret=self.writer_secret)
+        ev = self.ok("open", {"label": "L", "owner": self.actor}, secret=self.writer_secret)
         issued = approval.issue_token(
             self.KEY,
             entity=self.entity,

@@ -169,8 +169,9 @@ class LedgerStore:
                 conn.execute("BEGIN IMMEDIATE")
                 # One live entity per name (verification F-M8-1): the shared-write
                 # boundary compares a *name* with `[shared_scope] write_entities`,
-                # so a second live `acme` under another id would inherit its
-                # right to write `all`. Checked inside the write transaction, on
+                # so a second live entity sharing that name under another id would
+                # inherit its right to write `all`. Checked inside the write
+                # transaction, on
                 # the same lock, so two concurrent creates cannot both pass;
                 # there is no UNIQUE index because that would need a migration.
                 # A revoked entity frees its name.

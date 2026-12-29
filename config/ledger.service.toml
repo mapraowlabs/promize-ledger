@@ -55,11 +55,12 @@ window_seconds = 900
 require_shared = true
 
 [shared_scope]
-# M8: the neutral cross-entity entity for the fleet rules, and the only
-# entities whose writers may write it. Writers of other entities read it and
-# never write it. Deployment-owned: check write_entities against your fleet.
+# M8: the neutral cross-entity entity for the fleet rules, and the entities
+# whose writers may write it. Writers of other entities read it and never write
+# it. Deployment-owned: list your fleet's entity display names here; empty
+# fails closed, so no entity may write it.
 name = "all"
-write_entities = ["acme"]
+write_entities = []
 
 [admin]
 # M9: principal IDS allowed to rename an entity through the door. v1 has one

@@ -284,6 +284,11 @@ purely local anchor.
   fails closed with a typed error, logged against the caller. The schema's
   advertised `enum` is the configured `[shared_scope] name`; the access layer is
   the authority on which value is accepted.
+- `owner` (the owner policy) must resolve to a live principal that holds a live
+  writer or reader role in the item's entity: by principal id, or by a unique
+  display name (case-insensitively). An unknown, ambiguous or foreign owner is
+  refused with `OwnerNotMember`, and any writer of the entity may reassign to
+  another member. `open` and `transition item.owner_set` enforce it.
 
 ### Shared fleet rules (`entity:all`)
 

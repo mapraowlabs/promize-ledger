@@ -17,6 +17,8 @@ import json
 import sqlite3
 import unittest
 
+from dataclasses import replace
+
 from ledger import approval, ops
 from ledger.access import AccessLayer
 from ledger.errors import AccessDenied, InvalidEvent
@@ -31,9 +33,18 @@ SHARED = "all"
 class ViewReadsFixture(StoreTestCase):
     def setUp(self):
         super().setUp()
+        # This fixture opens shared-scope items through the door, so it names
+        # its own entity in the config. The built-in default is empty (fail
+        # closed), so a fixture that wants the write must opt in.
+        self.store.config = replace(
+            self.store.config, shared_scope_write_entities=("acme",)
+        )
         self.store.create_entity(SHARED, actor="admin", entity_id=SHARED)
         self.acme = self.store.create_entity("acme", actor="admin")
         self.access = AccessLayer(self.store)
+        # A shared item's owner must be a member of `all`; this fixture owns
+        # shared items as `self.actor`, so give it a live role there.
+        self.access.grant_role(self.actor, SHARED, "reader", actor="admin")
 
         # writer and reader in the fixture's own entity
         self.access.grant_role(self.actor, self.entity, "writer", actor="admin")

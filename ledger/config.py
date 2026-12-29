@@ -54,9 +54,12 @@ class Config:
     # shared scope (entity `all`) before any write. On by default for the trial.
     read_receipt_require_shared: bool = True
     # M8 shared scope: the neutral cross-entity entity, and which entities may
-    # write it (writers of `acme`, the fleet entity).
+    # write it. `write_entities` holds entity **display names** from config, and
+    # defaults to empty (fail closed): no entity may write the shared scope
+    # until an operator lists their own fleet's names in
+    # `[shared_scope] write_entities`.
     shared_scope_name: str = "all"
-    shared_scope_write_entities: tuple[str, ...] = ("acme",)
+    shared_scope_write_entities: tuple[str, ...] = ()
     # M9 admin: principals allowed to rename an entity through the door,
     # globally. Entries are principal **ids** (``prn_...``); a legacy **name**
     # entry is tolerated only when it resolves to exactly one live principal,
@@ -132,8 +135,6 @@ class Config:
             read_receipt_window_seconds=int(receipt.get("window_seconds", 900)),
             read_receipt_require_shared=bool(receipt.get("require_shared", True)),
             shared_scope_name=str(shared.get("name", "all")),
-            shared_scope_write_entities=tuple(
-                shared.get("write_entities", ("acme",)) or ()
-            ),
+            shared_scope_write_entities=tuple(shared.get("write_entities", ()) or ()),
             admin_principals=tuple(admin.get("principals", ()) or ()),
         )

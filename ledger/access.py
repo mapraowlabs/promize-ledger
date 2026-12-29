@@ -20,8 +20,10 @@ only as a scrypt hash; they never enter the database, a log or a response.
 M8 adds two things on top of that model:
 
 * a **shared scope**, `entity:all`, for cross-cutting fleet rules. Every fleet
-  principal reads it; only writers of `acme` may write it, so an Alpha or
-  Beta key can never put content into the shared entity. Its content must be
+  principal reads it; only writers whose entity name is listed in
+  `[shared_scope] write_entities` may write it (empty by default, so no entity
+  may write it until an operator lists names), so a key from any other entity
+  can never put content into the shared entity. Its content must be
   entity-neutral, which is a **rule checked by inspection, not a filter this
   module can run**; the ledger stores what it is given.
 * **read before acting**, enforced for ledger writes: with
@@ -51,6 +53,7 @@ from .errors import (
     AuthError,
     InvalidEvent,
     LedgerError,
+    OwnerNotMember,
     ReadReceiptRequired,
 )
 from .ids import new_id, utc_after_iso, utcnow_iso
@@ -604,8 +607,8 @@ class AccessLayer:
         """The business name of a live entity id, or ``None`` if there is none.
 
         Keys, events and the call log carry the entity **id**; the config lists
-        **names** (``acme``, as a fleet manifest names them), so the shared-write
-        boundary resolves the one to the other with one indexed primary-key read.
+        **names** (as a fleet manifest names them), so the shared-write boundary
+        resolves the one to the other with one indexed primary-key read.
 
         ``None`` for an unknown or revoked id is deliberate (verification
         F-M8-2): returning the id would let an id that literally equals a
@@ -629,10 +632,10 @@ class AccessLayer:
         """Resolve a write's target entity, enforcing the M8 boundary.
 
         A shared write is allowed only for a writer whose own entity **name** is
-        listed in ``[shared_scope] write_entities`` (``acme`` by default,
-        the fleet entity). An Alpha or Beta writer is refused
-        with ``AccessDenied``, so no content of theirs can enter the shared
-        entity through their keys.
+        listed in ``[shared_scope] write_entities`` (empty by default, so no
+        entity may write the shared scope until an operator lists names). A
+        writer of any other entity is refused with ``AccessDenied``, so no
+        content of theirs can enter the shared entity through their keys.
 
         The shared entity's id is the scope name itself (the fleet provisioner
         creates it that way), so its items, its chain, the ``call_log`` rows and
@@ -1143,21 +1146,22 @@ class AccessLayer:
         routine_run=None,
         scope=None,
     ):
-        return self._write(
-            ctx,
-            "open",
-            purpose,
-            routine_run,
-            lambda entity: self.store.append_event(
+        def do(entity):
+            # Owner policy: the owner must be a member of the item's entity. A
+            # non-object body is the store's (or door's) shape error, so skip
+            # here and let it refuse as a typed error.
+            if isinstance(data, dict):
+                self._require_owner_member(entity, data.get("owner"))
+            return self.store.append_event(
                 entity=entity,
                 actor=ctx.principal,
                 type="item.opened",
                 data=data,
                 source=source,
                 idem=idem,
-            ),
-            scope=scope,
-        )
+            )
+
+        return self._write(ctx, "open", purpose, routine_run, do, scope=scope)
 
     def transition(
         self,
@@ -1174,6 +1178,10 @@ class AccessLayer:
         def do(entity):
             if type not in TRANSITION_TYPES:
                 raise InvalidEvent(f"{type} is not a transition type")
+            if type == "item.owner_set" and isinstance(data, dict):
+                # Same owner policy as `open`: the new owner must be a member.
+                # A missing owner stays the store validator's shape error.
+                self._require_owner_member(entity, data.get("owner"))
             return self.store.append_event(
                 entity=entity,
                 actor=ctx.principal,
@@ -1345,6 +1353,72 @@ class AccessLayer:
             raise
         self._log_ok(ctx, tool, purpose, routine_run, 1, entity=log_entity)
         return result
+
+    # -------------------------------------------------------- owner policy
+
+    def _resolve_principal(self, ref):
+        """A live principal id for ``ref``: an exact id, or a unique name.
+
+        A name matches case-insensitively, because owners are written as display
+        names (for instance with a capital letter) while a provisioned
+        principal's name is the manifest's spelling; the case is cosmetic and
+        must not decide ownership. The id match stays exact.
+        """
+        conn = self._connect()
+        try:
+            row = self._row(
+                conn,
+                "SELECT principal FROM principals "
+                "WHERE principal = ? AND disabled_at IS NULL",
+                (ref,),
+            )
+            if row is not None:
+                return row["principal"]
+            rows = conn.execute(
+                "SELECT principal FROM principals "
+                "WHERE lower(name) = lower(?) AND disabled_at IS NULL",
+                (ref,),
+            ).fetchall()
+        finally:
+            conn.close()
+        return rows[0]["principal"] if len(rows) == 1 else None
+
+    def _is_entity_member(self, entity, principal) -> bool:
+        conn = self._connect()
+        try:
+            row = self._row(
+                conn,
+                "SELECT 1 FROM entity_principals "
+                "WHERE entity = ? AND principal = ? AND revoked_at IS NULL LIMIT 1",
+                (entity, principal),
+            )
+        finally:
+            conn.close()
+        return row is not None
+
+    def _require_owner_member(self, entity, owner) -> None:
+        """Owner policy: an item's owner must be a member of its entity.
+
+        ``owner`` is resolved to a live principal (by id, or by a unique display
+        name); an unknown or ambiguous reference, or a principal with no live
+        writer or reader role in ``entity``, is refused with ``OwnerNotMember``.
+        The caller is already a writer of the entity, so any writer may reassign
+        to another member. A policy gate: it runs before the store write and
+        writes nothing itself, so a refusal cannot half-write.
+        """
+        if not isinstance(owner, str) or not owner.strip():
+            # The shape is the store validator's job; nothing to resolve here.
+            return
+        principal = self._resolve_principal(owner.strip())
+        if principal is None:
+            raise OwnerNotMember(
+                f"owner {owner!r} does not resolve to exactly one live principal"
+            )
+        if not self._is_entity_member(entity, principal):
+            raise OwnerNotMember(
+                f"owner {owner!r} is not a member of entity {entity!r}; "
+                "only writers and readers of the entity may own its items"
+            )
 
     @staticmethod
     def _require_writer(ctx: KeyContext) -> None:
